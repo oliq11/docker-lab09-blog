@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Blog Docker</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .post { border: 1px solid #ddd; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        form { background: #f5f5f5; padding: 20px; border-radius: 5px; margin-bottom: 20px; }
+        input, textarea { width: 100%; padding: 8px; margin: 5px 0; box-sizing: border-box; }
+        button { background: #007bff; color: white; padding: 10px 20px; border: none; cursor: pointer; border-radius: 3px; }
+        .source { color: #888; font-size: 0.8em; }
+    </style>
+</head>
+<body>
+    <h1>🐳 Blog Docker</h1>
+    <form id="postForm">
+        <h3>Nowy post</h3>
+        <input type="text" id="title" placeholder="Tytuł" required>
+        <textarea id="content" placeholder="Treść" rows="4" required></textarea>
+        <button type="submit">Dodaj post</button>
+    </form>
+    <form id="searchForm">
+        <h3>Szukaj</h3>
+        <input type="text" id="search" placeholder="Szukaj w tytułach i treści">
+        <button type="submit">Szukaj</button>
+        <button type="button" id="clearSearch">Wyczyść</button>
+    </form>
+    <div id="posts"></div>
+    <script>
+        async function loadPosts(q) {
+            const url = q ? '/api/posts?q=' + encodeURIComponent(q) : '/api/posts';
+            const res = await fetch(url);
+            const data = await res.json();
+            document.getElementById('posts').innerHTML = 
+                `<p class="source">Źródło: ${data.source}</p>` +
+                (data.posts.length === 0 ? '<p>Brak wyników.</p>' : '') +
+                data.posts.map(p => `<div class="post"><h3>${p.title}</h3><p>${p.content}</p><small>${p.created_at}</small></div>`).join('');
+        }
+        document.getElementById('postForm').onsubmit = async (e) => {
+            e.preventDefault();
+            await fetch('/api/posts', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({title: document.getElementById('title').value, content: document.getElementById('content').value})
+            });
+            document.getElementById('title').value = '';
+            document.getElementById('content').value = '';
+            loadPosts();
+        };
+        document.getElementById('searchForm').onsubmit = (e) => {
+            e.preventDefault();
+            loadPosts(document.getElementById('search').value.trim());
+        };
+        document.getElementById('clearSearch').onclick = () => {
+            document.getElementById('search').value = '';
+            loadPosts();
+        };
+        loadPosts();
+    </script>
+</body>
+</html>

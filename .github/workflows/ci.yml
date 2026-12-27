@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pobranie kodu
+        uses: actions/checkout@v4
+
+      - name: Utworzenie testowego pliku .env
+        run: |
+          cat > .env <<EOF
+          DB_PASSWORD=ci_test_password
+          DB_NAME=blog
+          DB_USER=postgres
+          GRAFANA_PASSWORD=ci_grafana_password
+          EOF
+
+      - name: Sprawdzenie skladni Docker Compose
+        run: docker compose --profile debug --profile monitoring config --quiet
+
+      - name: Budowanie i uruchomienie
+        run: docker compose up -d --build --wait
+
+      - name: Test /health
+        run: curl --fail --retry 10 --retry-delay 3 --retry-connrefused http://localhost/health
+
+      - name: Test dodawania i odczytu postow
+        run: |
+          curl --fail -X POST http://localhost/api/posts -H "Content-Type: application/json" -d '{"title":"CI","content":"test"}'
+          curl --fail http://localhost/api/posts | grep -q '"title":"CI"'
+
+      - name: Test wyszukiwania
+        run: curl --fail "http://localhost/api/posts?q=CI" | grep -q '"source":"search"'
+
+      - name: Logi przy bledzie
+        if: failure()
+        run: docker compose logs
+
+      - name: Sprzatanie
+        if: always()
+        run: docker compose down -v
